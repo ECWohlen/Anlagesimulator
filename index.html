@@ -216,7 +216,7 @@ table.pt.cand{min-width:900px}
       <details>
         <summary>Annahmen und Simulation</summary>
         <div id="fields2" style="margin-top:10px"></div>
-        <table class="atab"><thead><tr><th>Anlageklasse</th><th>Rendite % nominal</th><th>Schwankung %</th></tr></thead><tbody id="atab"></tbody></table>
+        <table class="atab"><thead><tr><th>Anlageklasse</th><th>Rendite % nominal, nach Produktkosten</th><th>Schwankung %</th></tr></thead><tbody id="atab"></tbody></table>
         <div class="fld"><label for="paths">Anzahl Szenarien</label><select id="paths"><option value="1000">1 000</option><option value="2000">2 000</option><option value="5000">5 000</option></select></div>
         <div class="row"><button class="btn" id="reseed" type="button">Neu würfeln</button><button class="btn" id="reset" type="button">Alles zurücksetzen</button></div>
       </details>
@@ -240,6 +240,7 @@ table.pt.cand{min-width:900px}
     <div class="card tx">
       <h2 style="color:var(--fg)">So wird gerechnet</h2>
       <ul>
+        <li>Standard: Entnahme anteilig mit jährlichem Rebalancing, ohne separate Cash-Reserve. Die Renditeannahmen sind Bruttorenditen abzüglich Produktkosten, dazu kommen 0,3 % Steuern und Bank. Alles ist in den Annahmen änderbar.</li>
         <li>Jedes Jahr werden die Renditen der sieben Anlageklassen gemeinsam zufällig gezogen, mit den eingestellten Erwartungen, Schwankungen und einer festen Korrelationsmatrix. Das ergibt tausende mögliche Marktverläufe.</li>
         <li>Die Entnahme ist die Lücke zwischen Zielbudget und Renten, wächst mit der Teuerung und wird zu Jahresbeginn bezogen. Rendite und Kosten sind real gerechnet (nominal minus Teuerung minus Kosten).</li>
         <li>Bei einer Mischung aus mehreren Strategien werden die Anteile zu einer Gesamtaufteilung zusammengerechnet und als ein Portfolio gerechnet, das jährlich auf diese Aufteilung zurückgeführt wird.</li>
@@ -273,7 +274,7 @@ table.pt.cand{min-width:900px}
         <li>Die Produkte sind den sieben Anlageklassen der Simulation zugeordnet: Aktien Europa und USA zählen zu «Aktien Welt», Rohstoffe und Gold zu «Gold / Rohstoffe». Die Summe einer Anlageklasse entspricht immer dem Wert im ersten Tab.</li>
         <li>ETF-Auswahl: gleiche Logik wie in der Rentenplanung. Je Anlageklasse werden nach Risikoprofil, Planungshorizont, Dividenden- und ESG-Wunsch die günstigsten passenden ETFs gewählt, die Hauptposition erhält 55 %. Mischfonds sind nicht enthalten, weil die Simulation die Klassen einzeln rechnet. Cash läuft über das UBS Sparkonto.</li>
         <li>Die Vorlage legt fest, wie sich eine Anlageklasse auf ihre Produkte verteilt. Verschieben Sie ein Produkt, bleiben die anderen Produkte derselben Klasse im Betrag unverändert, die übrigen Klassen passen sich proportional an.</li>
-        <li>Die Simulation rechnet mit den Annahmen je Anlageklasse und nicht mit einzelnen Produkten. Produktkosten bilden Sie über «Kosten p. a.» in den Annahmen ab.</li>
+        <li>Die Simulation rechnet mit den Annahmen je Anlageklasse und nicht mit einzelnen Produkten. Produktkosten sind in den Renditeannahmen je Anlageklasse bereits abgezogen, Steuern und Bankkosten über «Steuern und Bankkosten p. a.» in den Annahmen.</li>
         <li>Keine Anlageberatung. Orientierungsrechnung.</li>
       </ul>
     </div>
@@ -331,22 +332,22 @@ table.pt.cand{min-width:900px}
 /*ENGINE*/
 var SIM=(function(){
   var ASSETS=[
-    {k:'cash',n:'Cash / Geldmarkt',mu:1.0,sd:0.6},
-    {k:'bond',n:'Obligationen CHF',mu:1.6,sd:4},
-    {k:'ch',n:'Aktien Schweiz',mu:5.5,sd:15},
-    {k:'world',n:'Aktien Welt',mu:6.0,sd:16},
-    {k:'em',n:'Aktien Schwellenländer',mu:7.0,sd:21},
-    {k:'immo',n:'Immobilienfonds CH',mu:3.5,sd:8},
-    {k:'gold',n:'Gold / Rohstoffe',mu:3.0,sd:15}
+    {k:'cash',n:'Cash / Geldmarkt',mu:0.8,sd:0.5},
+    {k:'bond',n:'Obligationen CHF',mu:1.35,sd:4.5},
+    {k:'ch',n:'Aktien Schweiz',mu:5.3,sd:16},
+    {k:'world',n:'Aktien Welt',mu:5.3,sd:16},
+    {k:'em',n:'Aktien Schwellenländer',mu:5.3,sd:16},
+    {k:'immo',n:'Immobilienfonds CH',mu:3.7,sd:12},
+    {k:'gold',n:'Gold / Rohstoffe',mu:1.75,sd:15}
   ];
   var CORR=[
-    [1,.3,0,0,0,0,0],
-    [.3,1,.1,0,0,.3,.2],
-    [0,.1,1,.85,.65,.5,0],
-    [0,0,.85,1,.8,.5,.05],
-    [0,0,.65,.8,1,.4,.15],
-    [0,.3,.5,.5,.4,1,0],
-    [0,.2,0,.05,.15,0,1]
+    [1,.1,0,0,0,0,0],
+    [.1,1,.1,.1,.1,.3,.2],
+    [0,.1,1,.98,.98,.7,.1],
+    [0,.1,.98,1,.98,.7,.1],
+    [0,.1,.98,.98,1,.7,.1],
+    [0,.3,.7,.7,.7,1,.1],
+    [0,.2,.1,.1,.1,.1,1]
   ];
   var PRESETS=[
     {id:'vd',name:'Sehr defensiv',w:[15,65,6,8,0,6,0],desc:'Kapitalerhalt im Vordergrund, kaum Aktien. Tiefe Schwankung, real aber kaum Ertrag.'},
@@ -530,7 +531,7 @@ function wOf(S){
   return [g.cash/100,g.bond/100,eq*s.ch/1e4,eq*s.world/1e4,eq*s.em/1e4,g.immo/100,g.gold/100];
 }
 function defaults(){
-  var s={cap:1500000,budget:9000,income:4500,age:65,horizonAge:95,inflow:0,inflowAge:75,infl:1,fee:0.3,paths:2000,seed:7,mode:'bucket',flex:false,conf:90,active:'b30',dcrit:{minAum:250,minAge:3,phys:true,je:false,dist:'any',goldHedge:false},psd:{},psrc:'ubs',etfProf:'auto',etfDiv:false,etfEsg:false,psSet:'K',ps:defaultShares('K'),useMix:false,mix:{vd:0,ubsd:50,b15:0,ubsc:50,b30:0,agg:0},lock:{cash:false,bond:false,eq:false,immo:false,gold:false},mu:A.map(function(a){return a.mu;}),sd:A.map(function(a){return a.sd;})};
+  var s={cap:1500000,budget:9000,income:4500,age:65,horizonAge:95,inflow:0,inflowAge:75,infl:1,fee:0.3,paths:2000,seed:7,av:2,mode:'prop',flex:false,conf:90,active:'b30',dcrit:{minAum:250,minAge:3,phys:true,je:false,dist:'any',goldHedge:false},psd:{},psrc:'ubs',etfProf:'auto',etfDiv:false,etfEsg:false,psSet:'K',ps:defaultShares('K'),useMix:false,mix:{vd:0,ubsd:50,b15:0,ubsc:50,b30:0,agg:0},lock:{cash:false,bond:false,eq:false,immo:false,gold:false},mu:A.map(function(a){return a.mu;}),sd:A.map(function(a){return a.sd;})};
   var pr=PRESETS.filter(function(p){return p.id==='b30';})[0],g=toGroups(pr.w);s.groups=g.groups;s.split=g.split;return s;
 }
 var S=defaults();
@@ -538,6 +539,7 @@ try{
   var raw=localStorage.getItem(KEY);
   if(raw){var o=JSON.parse(raw);Object.keys(S).forEach(function(k){if(o[k]!==undefined&&typeof o[k]===typeof S[k])S[k]=o[k];});
     if(o.active===null)S.active=null;
+    if(o.av!==2){S.mu=A.map(function(a){return a.mu;});S.sd=A.map(function(a){return a.sd;});S.fee=0.3;S.mode='prop';}
     if(['K','D','C'].indexOf(S.psSet)<0)S.psSet='K';
     if(['ubs','etf'].indexOf(S.psrc)<0)S.psrc='ubs';
     if(['auto','conservative','balanced','growth'].indexOf(S.etfProf)<0)S.etfProf='auto';
@@ -603,7 +605,7 @@ function buildUI(){
   $('reseed').addEventListener('click',function(){S.seed=S.seed+1;schedule();});
   $('reset').addEventListener('click',function(){S=defaults();syncInputs();schedule();});
   var f1=[['cap','Startkapital bei Pensionierung','CHF',10000],['budget','Zielbudget pro Monat','CHF',100],['income','Renten und Einkünfte pro Monat','CHF',100],['age','Alter bei Pensionierung','Jahre',1],['horizonAge','Planungshorizont bis Alter','Jahre',1],['inflow','Späterer Zufluss (z. B. Erbe)','CHF',10000],['inflowAge','Zufluss im Alter','Jahre',1]];
-  var f2=[['infl','Teuerung p. a.','%',0.1],['fee','Kosten (TER, Depot) p. a.','%',0.05]];
+  var f2=[['infl','Teuerung p. a.','%',0.1],['fee','Steuern und Bankkosten p. a.','%',0.05]];
   function mk(list){return list.map(function(f){return '<div class="fld"><label for="n-'+f[0]+'">'+f[1]+'</label><div class="ctl"><input type="number" id="n-'+f[0]+'" step="'+f[3]+'" inputmode="decimal"><span class="u">'+f[2]+'</span></div></div>';}).join('');}
   $('fields').innerHTML=mk(f1);$('fields2').innerHTML=mk(f2);
   f1.concat(f2).forEach(function(f){$('n-'+f[0]).addEventListener('input',function(e){var v=parseFloat(e.target.value);if(isFinite(v)){S[f[0]]=v;schedule();}});});
